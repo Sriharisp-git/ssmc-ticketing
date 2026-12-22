@@ -138,4 +138,190 @@
       projectId: "ssmc-ticketing",
       storageBucket: "ssmc-ticketing.firebasestorage.app",
       messagingSenderId: "857218501640",
-      appId: "1:857218501640:web:c292e660857
+      appId: "1:857218501640:web:c292e660857ef033a095bd",
+      measurementId: "G-H2QZQ2WC8E"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    let currentUser = null;
+    let currentProfile = null;
+    const PERM_KEYS = ["viewTickets", "resolveTickets", "sendAlerts", "voiceTicket", "biomedAccess", "manageUsers"];
+
+    function detectDepartment(text) {
+      const t = (text || "").toLowerCase();
+      if (/ecg|monitor|ventilator|defibrillator|biomed|pump/.test(t)) return "Biomedical";
+      if (/lan|printer|ups|backup|pc|system|net|wifi|hr/.test(t)) return "IT";
+      if (/ac|power|meter|switch|db|voltage|current/.test(t)) return "Electrical";
+      return "Maintenance";
+    }
+
+    document.getElementById("ticketText").addEventListener("input", (e) => {
+      document.getElementById("detectedDept").textContent = detectDepartment(e.target.value);
+    });
+
+    window.startVoice = () => {
+      if (currentProfile && currentProfile.permissions && currentProfile.permissions.voiceTicket === false) {
+        return alert("Voice ticket permission disabled by Admin.");
+      }
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return alert("Speech recognition not supported on this browser.");
+      const rec = new SR();
+      rec.lang = "ta-IN";
+      rec.onresult = (ev) => {
+        const txt = ev.results[0][0].transcript;
+        document.getElementById("ticketText").value = txt;
+        document.getElementById("detectedDept").textContent = detectDepartment(txt);
+      };
+      rec.start();
+    };
+
+    window.login = async () => {
+      const email = document.getElementById("email").value.trim();
+      const pass = document.getElementById("password").value;
+      document.getElementById("loginMsg").textContent = "";
+      try {
+        await auth.signInWithEmailAndPassword(email, pass);
+      } catch (e) {
+        document.getElementById("loginMsg").textContent = e.message;
+      }
+    };
+
+    window.logout = () => auth.signOut();
+
+    window.showTab = (name) => {
+      for (const id of ["homeView", "alertsView", "profileView", "adminView"]) {
+        document.getElementById(id).classList.add("hidden");
+      }
+      document.getElementById(name + "View").classList.remove("hidden");
+      document.querySelectorAll(".nav button").forEach(b => b.classList.remove("active"));
+      document.getElementById("tab-" + name).classList.add("active");
+      if (name === "home") loadTickets();
+      if (name === "admin") loadUsers();
+    };
+
+    window.submitTicket = async () => {
+      const title = document.getElementById("ticketText").value.trim();
+      if (!title || !currentUser) return;
+      await db.collection("hospital_tickets").add({
+        title,
+        department: detectDepartment(title),
+        priority: "normal",
+        status: "open",
+        createdBy: currentUser.uid,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      document.getElementById("ticketText").value = "";
+      loadTickets();
+    };
+
+    window.sendEmergency = async (code) => {
+      if (!currentUser) return;
+      if (currentProfile?.permissions?.sendAlerts === false) {
+        return alert("Emergency alert permission disabled by Admin.");
+      }
+      await db.collection("hospital_tickets").add({
+        title: `${code} Emergency Broadcast`,
+        department: "EMERGENCY",
+        priority: "emergency",
+        status: "open",
+        createdBy: currentUser.uid,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      alert(`${code} logged.`);
+      loadTickets();
+    };
+
+    window.loadTickets = async () => {
+      const box = document.getElementById("ticketList");
+      const snap = await db.collection("hospital_tickets").orderBy("createdAt", "desc").limit(20).get();
+      box.innerHTML = snap.docs.map(d => {
+        const x = d.data();
+        return `<div style="padding:8px 0;border-bottom:1px solid #e2e8f0;">
+          <strong>${x.title || ""}</strong> <span class="badge">${x.department || ""}</span> <span class="badge">${x.status || ""}</span>
+        </div>`;
+      }).join("") || "<p>No tickets yet.</p>";
+    };
+
+    window.createUserDoc = async () => {
+      const uid = document.getElementById("newUid").value.trim();
+      const name = document.getElementById("newName").value.trim();
+      const empId = document.getElementById("newEmpId").value.trim();
+      const department = document.getElementById("newDept").value;
+      const role = document.getElementById("newRole").value;
+      if (!uid || !name) return alert("UID and Name required.");
+      await db.collection("hospital_users").doc(uid).set({
+        name, empId, department, role, fcmToken: "",
+        permissions: {
+          viewTickets: true,
+          resolveTickets: role === "admin",
+          sendAlerts: role === "admin",
+          voiceTicket: true,
+          biomedAccess: department === "Biomedical" || role === "admin",
+          manageUsers: role === "admin"
+        }
+      });
+      alert("User rights profile saved.");
+      loadUsers();
+    };
+
+    window.loadUsers = async () => {
+      const snap = await db.collection("hospital_users").get();
+      const box = document.getElementById("usersList");
+      box.innerHTML = snap.docs.map(d => {
+        const u = d.data();
+        const perms = u.permissions || {};
+        const checks = PERM_KEYS.map(k => `
+          <label class="perm-item">
+            <input type="checkbox" data-uid="${d.id}" data-perm="${k}" ${perms[k] ? "checked" : ""} />
+            ${k}
+          </label>
+        `).join("");
+        return `<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:10px;">
+          <div><strong>${u.name || d.id}</strong> (${u.empId || "-"}) — <span class="badge">${u.role || "staff"}</span> <span class="badge">${u.department || "-"}</span></div>
+          <div class="perm-grid">${checks}</div>
+          <button onclick="saveUserPerms('${d.id}')">Save Changes</button>
+        </div>`;
+      }).join("");
+    };
+
+    window.saveUserPerms = async (uid) => {
+      const inputs = document.querySelectorAll(`input[type="checkbox"][data-uid="${uid}"]`);
+      const permissions = {};
+      inputs.forEach(inp => { permissions[inp.dataset.perm] = inp.checked; });
+      await db.collection("hospital_users").doc(uid).update({ permissions });
+      alert("Rights updated.");
+    };
+
+    auth.onAuthStateChanged(async (user) => {
+      currentUser = user;
+      if (!user) {
+        document.getElementById("loginView").classList.remove("hidden");
+        document.getElementById("homeView").classList.add("hidden");
+        document.getElementById("alertsView").classList.add("hidden");
+        document.getElementById("profileView").classList.add("hidden");
+        document.getElementById("adminView").classList.add("hidden");
+        document.getElementById("bottomNav").classList.add("hidden");
+        document.getElementById("logoutBtn").classList.add("hidden");
+        document.getElementById("userMeta").textContent = "Not signed in";
+        return;
+      }
+
+      const snap = await db.collection("hospital_users").doc(user.uid).get();
+      currentProfile = snap.exists ? snap.data() : { role: "staff", permissions: {} };
+      const canManage = currentProfile.role === "admin" || currentProfile.permissions?.manageUsers === true;
+
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("bottomNav").classList.remove("hidden");
+      document.getElementById("logoutBtn").classList.remove("hidden");
+      document.getElementById("tab-admin").classList.toggle("hidden", !canManage);
+      document.getElementById("userMeta").textContent = `${currentProfile.name || user.email} (${currentProfile.role || "staff"})`;
+      document.getElementById("profileJson").textContent = JSON.stringify({ uid: user.uid, ...currentProfile }, null, 2);
+
+      showTab("home");
+    });
+  </script>
+</body>
+</html>
