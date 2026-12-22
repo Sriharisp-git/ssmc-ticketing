@@ -5,30 +5,141 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SSMC Ticketing</title>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 0; background: #f4f6f9; color: #111827; padding-bottom: 76px; }
-    header { background: #0f766e; color: #fff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
-    .container { padding: 14px; max-width: 680px; margin: auto; }
-    .card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; }
-    input, select, button { padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px; }
-    button { cursor: pointer; background: #0f766e; color: #fff; border: none; font-weight: 600; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      background: #eef2f5;
+      color: #0f172a;
+      padding-bottom: 82px;
+    }
+    header {
+      background: linear-gradient(135deg, #0f766e, #115e59);
+      color: #fff;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+    }
+    .brand { font-size: 17px; font-weight: 700; letter-spacing: 0.2px; }
+    .sub { font-size: 12px; opacity: 0.9; margin-top: 2px; }
+    .container {
+      padding: 16px 14px;
+      max-width: 540px;
+      margin: auto;
+    }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    }
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, select, button {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      font-size: 14px;
+      background: #fff;
+    }
+    input:focus, select:focus {
+      outline: 2px solid rgba(15, 118, 110, 0.25);
+      border-color: #0f766e;
+    }
+    button {
+      cursor: pointer;
+      background: #0f766e;
+      color: #fff;
+      border: none;
+      font-weight: 600;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.98); }
     button.secondary { background: #334155; }
-    .codes button { flex: 1; min-width: 110px; }
-    .red { background: #dc2626; } .blue { background: #2563eb; } .pink { background: #db2777; } .yellow { background: #ca8a04; }
-    .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #e2e8f0; display: flex; }
-    .nav button { flex: 1; background: none; color: #475569; border-radius: 0; padding: 12px 6px; font-size: 12px; }
-    .nav button.active { color: #0f766e; border-top: 3px solid #0f766e; }
+    .codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .codes button { padding: 11px; border-radius: 10px; }
+    .red { background: #dc2626; }
+    .blue { background: #2563eb; }
+    .pink { background: #db2777; }
+    .yellow { background: #ca8a04; }
+    .nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #fff;
+      border-top: 1px solid #cbd5e1;
+      display: flex;
+      justify-content: center;
+      box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.06);
+    }
+    .nav-inner { display: flex; width: 100%; max-width: 540px; }
+    .nav button {
+      flex: 1;
+      background: none;
+      color: #64748b;
+      border-radius: 0;
+      padding: 12px 6px;
+      font-size: 12px;
+      border-top: 3px solid transparent;
+    }
+    .nav button.active {
+      color: #0f766e;
+      border-top-color: #0f766e;
+      background: #f0fdfa;
+    }
     .hidden { display: none; }
-    .perm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
-    .perm-item { display: flex; align-items: center; gap: 6px; font-size: 13px; background: #f8fafc; padding: 8px; border-radius: 8px; }
-    .badge { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #e2e8f0; }
+    .perm-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin: 10px 0;
+    }
+    .perm-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 8px;
+      border-radius: 9px;
+    }
+    .badge {
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #0f172a;
+      font-weight: 600;
+    }
+    .ticket-row {
+      padding: 10px 0;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: center;
+    }
   </style>
 </head>
 <body>
   <header>
     <div>
-      <strong>SSMC Ticketing</strong>
-      <div id="userMeta" style="font-size:12px;opacity:.9;">Not signed in</div>
+      <div class="brand">SSMC Ticketing</div>
+      <div id="userMeta" class="sub">Not signed in</div>
     </div>
     <button id="logoutBtn" class="secondary hidden" onclick="logout()">Logout</button>
   </header>
@@ -38,11 +149,11 @@
     <section id="loginView" class="card">
       <h3>Staff / Admin Login</h3>
       <div class="row">
-        <input id="email" type="email" placeholder="Email" style="flex:1" />
-        <input id="password" type="password" placeholder="Password" style="flex:1" />
+        <input id="email" type="email" placeholder="Email" style="flex:1;min-width:180px" />
+        <input id="password" type="password" placeholder="Password" style="flex:1;min-width:160px" />
         <button onclick="login()">Sign In</button>
       </div>
-      <p id="loginMsg" style="color:#dc2626;font-size:13px;"></p>
+      <p id="loginMsg" style="color:#dc2626;font-size:13px;margin:8px 0 0;"></p>
     </section>
 
     <!-- HOME PAGE -->
@@ -50,18 +161,18 @@
       <div class="card">
         <h3>Voice / Quick Ticket</h3>
         <div class="row">
-          <input id="ticketText" placeholder="Tap mic or type issue (ECG, LAN, AC)..." style="flex:1" />
+          <input id="ticketText" placeholder="Tap mic or type issue (ECG, LAN, AC)..." style="flex:1;min-width:170px" />
           <button id="micBtn" onclick="startVoice()">Mic</button>
           <button onclick="submitTicket()">Raise</button>
         </div>
-        <p style="font-size:12px;color:#475569;margin:8px 0 0;">
-          Auto Dept: <strong id="detectedDept">IT</strong>
+        <p style="font-size:12px;color:#475569;margin:10px 0 0;">
+          Auto Dept: <span class="badge" id="detectedDept">IT</span>
         </p>
       </div>
 
       <div class="card">
         <h3>Emergency Codes</h3>
-        <div class="row codes">
+        <div class="codes">
           <button class="red" onclick="sendEmergency('CODE RED')">Code Red</button>
           <button class="blue" onclick="sendEmergency('CODE BLUE')">Code Blue</button>
           <button class="pink" onclick="sendEmergency('CODE PINK')">Code Pink</button>
@@ -70,9 +181,9 @@
       </div>
 
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <h3>Recent Tickets (Tap Refresh — Battery Safe)</h3>
-          <button class="secondary" onclick="loadTickets()">Refresh</button>
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <h3 style="margin:0;">Recent Tickets</h3>
+          <button class="secondary" onclick="loadTickets()" style="padding:7px 12px;font-size:12.5px;">Refresh</button>
         </div>
         <div id="ticketList"></div>
       </div>
@@ -81,8 +192,8 @@
     <!-- ALERTS -->
     <section id="alertsView" class="card hidden">
       <h3>Alerts & Reminders</h3>
-      <p style="font-size:13px;color:#475569;">
-        Background battery drain avoid panna FCM push notifications mattum wake-up pannum.
+      <p style="font-size:13px;color:#475569;margin:0 0 8px;">
+        Battery safe mode: FCM push notifications mattum app-ah wake-up pannum.
       </p>
       <div id="alertList"></div>
     </section>
@@ -90,17 +201,17 @@
     <!-- PROFILE -->
     <section id="profileView" class="card hidden">
       <h3>Profile & Rights</h3>
-      <pre id="profileJson" style="background:#f8fafc;padding:10px;border-radius:8px;overflow:auto;font-size:12px;"></pre>
+      <pre id="profileJson" style="background:#f8fafc;padding:12px;border-radius:10px;border:1px solid #e2e8f0;overflow:auto;font-size:12px;margin:0;"></pre>
     </section>
 
     <!-- SEPARATE ADMIN RIGHTS PAGE -->
     <section id="adminView" class="hidden">
       <div class="card">
-        <h3>Create Staff Profile (Auth UID Required)</h3>
+        <h3>Create Staff Profile</h3>
         <div class="row">
-          <input id="newUid" placeholder="Firebase Auth UID" style="flex:1;min-width:180px" />
+          <input id="newUid" placeholder="Firebase Auth UID" style="flex:1;min-width:190px" />
           <input id="newName" placeholder="Name" style="flex:1;min-width:140px" />
-          <input id="newEmpId" placeholder="Emp ID" style="width:100px" />
+          <input id="newEmpId" placeholder="Emp ID" style="width:95px" />
           <select id="newDept">
             <option>IT</option><option>Biomedical</option><option>Electrical</option><option>Maintenance</option><option>Ward</option>
           </select>
@@ -112,9 +223,9 @@
       </div>
 
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <h3>Manage User Rights</h3>
-          <button class="secondary" onclick="loadUsers()">Reload Users</button>
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <h3 style="margin:0;">Manage User Rights</h3>
+          <button class="secondary" onclick="loadUsers()" style="padding:7px 12px;font-size:12.5px;">Reload</button>
         </div>
         <div id="usersList"></div>
       </div>
@@ -122,10 +233,12 @@
   </div>
 
   <nav id="bottomNav" class="nav hidden">
-    <button id="tab-home" class="active" onclick="showTab('home')">Home</button>
-    <button id="tab-alerts" onclick="showTab('alerts')">Alerts</button>
-    <button id="tab-profile" onclick="showTab('profile')">Profile</button>
-    <button id="tab-admin" class="hidden" onclick="showTab('admin')">Admin Rights</button>
+    <div class="nav-inner">
+      <button id="tab-home" class="active" onclick="showTab('home')">Home</button>
+      <button id="tab-alerts" onclick="showTab('alerts')">Alerts</button>
+      <button id="tab-profile" onclick="showTab('profile')">Profile</button>
+      <button id="tab-admin" class="hidden" onclick="showTab('admin')">Admin Rights</button>
+    </div>
   </nav>
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -239,10 +352,14 @@
       const snap = await db.collection("hospital_tickets").orderBy("createdAt", "desc").limit(20).get();
       box.innerHTML = snap.docs.map(d => {
         const x = d.data();
-        return `<div style="padding:8px 0;border-bottom:1px solid #e2e8f0;">
-          <strong>${x.title || ""}</strong> <span class="badge">${x.department || ""}</span> <span class="badge">${x.status || ""}</span>
+        return `<div class="ticket-row">
+          <strong>${x.title || ""}</strong>
+          <div class="row" style="gap:6px;">
+            <span class="badge">${x.department || ""}</span>
+            <span class="badge">${x.status || ""}</span>
+          </div>
         </div>`;
-      }).join("") || "<p>No tickets yet.</p>";
+      }).join("") || "<p style='color:#64748b;margin:4px 0;'>No tickets yet.</p>";
     };
 
     window.createUserDoc = async () => {
@@ -279,8 +396,12 @@
             ${k}
           </label>
         `).join("");
-        return `<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:10px;">
-          <div><strong>${u.name || d.id}</strong> (${u.empId || "-"}) — <span class="badge">${u.role || "staff"}</span> <span class="badge">${u.department || "-"}</span></div>
+        return `<div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-bottom:10px;background:#fcfcfd;">
+          <div style="margin-bottom:6px;">
+            <strong>${u.name || d.id}</strong> (${u.empId || "-"})
+            <span class="badge">${u.role || "staff"}</span>
+            <span class="badge">${u.department || "-"}</span>
+          </div>
           <div class="perm-grid">${checks}</div>
           <button onclick="saveUserPerms('${d.id}')">Save Changes</button>
         </div>`;
