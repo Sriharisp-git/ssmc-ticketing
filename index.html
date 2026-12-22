@@ -63,4 +63,79 @@
         <h3>Emergency Codes</h3>
         <div class="row codes">
           <button class="red" onclick="sendEmergency('CODE RED')">Code Red</button>
-          <button class="blue" onclick="
+          <button class="blue" onclick="sendEmergency('CODE BLUE')">Code Blue</button>
+          <button class="pink" onclick="sendEmergency('CODE PINK')">Code Pink</button>
+          <button class="yellow" onclick="sendEmergency('CODE YELLOW')">Code Yellow</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h3>Recent Tickets (Tap Refresh — Battery Safe)</h3>
+          <button class="secondary" onclick="loadTickets()">Refresh</button>
+        </div>
+        <div id="ticketList"></div>
+      </div>
+    </section>
+
+    <!-- ALERTS -->
+    <section id="alertsView" class="card hidden">
+      <h3>Alerts & Reminders</h3>
+      <p style="font-size:13px;color:#475569;">
+        Background battery drain avoid panna FCM push notifications mattum wake-up pannum.
+      </p>
+      <div id="alertList"></div>
+    </section>
+
+    <!-- PROFILE -->
+    <section id="profileView" class="card hidden">
+      <h3>Profile & Rights</h3>
+      <pre id="profileJson" style="background:#f8fafc;padding:10px;border-radius:8px;overflow:auto;font-size:12px;"></pre>
+    </section>
+
+    <!-- SEPARATE ADMIN RIGHTS PAGE -->
+    <section id="adminView" class="hidden">
+      <div class="card">
+        <h3>Create Staff Profile (Auth UID Required)</h3>
+        <div class="row">
+          <input id="newUid" placeholder="Firebase Auth UID" style="flex:1;min-width:180px" />
+          <input id="newName" placeholder="Name" style="flex:1;min-width:140px" />
+          <input id="newEmpId" placeholder="Emp ID" style="width:100px" />
+          <select id="newDept">
+            <option>IT</option><option>Biomedical</option><option>Electrical</option><option>Maintenance</option><option>Ward</option>
+          </select>
+          <select id="newRole">
+            <option value="staff">staff</option><option value="admin">admin</option>
+          </select>
+          <button onclick="createUserDoc()">Create User</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h3>Manage User Rights</h3>
+          <button class="secondary" onclick="loadUsers()">Reload Users</button>
+        </div>
+        <div id="usersList"></div>
+      </div>
+    </section>
+  </div>
+
+  <nav id="bottomNav" class="nav hidden">
+    <button id="tab-home" class="active" onclick="showTab('home')">Home</button>
+    <button id="tab-alerts" onclick="showTab('alerts')">Alerts</button>
+    <button id="tab-profile" onclick="showTab('profile')">Profile</button>
+    <button id="tab-admin" class="hidden" onclick="showTab('admin')">Admin Rights</button>
+  </nav>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyA-ZtDvKuiiNd2BbAiGDvSG_cnQIgcKcXs",
+      authDomain: "ssmc-ticketing.firebaseapp.com",
+      projectId: "ssmc-ticketing",
+      storageBucket: "ssmc-ticketing.firebasestorage.app",
+      messagingSenderId: "857218501640",
+      appId: "1:857218501640:web:c292e660857
