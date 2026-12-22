@@ -1,0 +1,8 @@
+{
+  "name": "SSMC Command Ticketing",
+  "short_name": "SSMC",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b1320",
+  "theme_color": "#0b1320"
+}
