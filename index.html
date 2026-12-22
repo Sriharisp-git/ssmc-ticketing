@@ -152,6 +152,21 @@
       font-size: 12px; font-weight: 700;
     }
 
+    /* Emergency Popup Modal */
+    .em-modal {
+      position: fixed; inset: 0; z-index: 999;
+      background: rgba(11, 19, 32, 0.78); backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .em-box {
+      width: 100%; max-width: 440px; border-radius: 22px; padding: 22px;
+      color: #fff; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .em-box.red { background: linear-gradient(135deg, #f43f5e, #9f1239); }
+    .em-box.blue { background: linear-gradient(135deg, #3b82f6, #1e3a8a); }
+    .em-box.pink { background: linear-gradient(135deg, #ec4899, #831843); }
+    .em-box.yellow { background: linear-gradient(135deg, #f59e0b, #92400e); }
+
     .dock-wrap {
       position: fixed; left: 0; right: 0; bottom: 14px; z-index: 35;
       display: flex; justify-content: center; padding: 0 12px; pointer-events: none;
@@ -240,7 +255,7 @@
         </div>
         <div class="kpi-grid">
           <div class="kpi"><div class="muted">IT/EDP</div><div id="cntIT" class="kpi-num">0</div></div>
-          <div class="kpi"><div class="kpi-num" id="cntBio">0</div><div class="muted" style="order:-1;">Biomedical</div></div>
+          <div class="kpi"><div class="muted">Biomedical</div><div id="cntBio" class="kpi-num">0</div></div>
           <div class="kpi"><div class="muted">Electrical</div><div id="cntElec" class="kpi-num">0</div></div>
           <div class="kpi"><div class="muted">Maintenance</div><div id="cntMaint" class="kpi-num">0</div></div>
         </div>
@@ -249,7 +264,7 @@
       <div class="card">
         <div class="head">
           <h3 class="title">Emergency Broadcasts</h3>
-          <span class="muted">Logs active location</span>
+          <span class="muted">Logs active location & triggers popup</span>
         </div>
         <div class="codes">
           <button class="code-btn c-red" onclick="sendEmergency('CODE RED')"><strong>Code Red</strong><small>Fire Hazard</small></button>
@@ -290,7 +305,7 @@
         <h3 class="title">Alerts & FCM Mode</h3>
         <span class="badge">Battery Safe</span>
       </div>
-      <p class="muted" style="margin:0;">Background listeners are off. FCM push notifications wake the app only on emergencies.</p>
+      <p class="muted" style="margin:0;">Background ticket polling is off. Emergency broadcasts trigger an instant popup while open; FCM push handles closed-app alerts.</p>
     </section>
 
     <!-- PROFILE -->
@@ -352,6 +367,18 @@
     </section>
   </main>
 
+  <!-- EMERGENCY POPUP MODAL -->
+  <div id="emergencyModal" class="em-modal hidden">
+    <div id="emergencyBox" class="em-box red">
+      <div style="font-size:12px;font-weight:800;letter-spacing:1px;opacity:.9;">EMERGENCY BROADCAST</div>
+      <h2 id="emTitle" style="margin:6px 0 8px;font-size:24px;">CODE RED</h2>
+      <p id="emMeta" style="margin:0 0 18px;font-size:14px;opacity:.95;"></p>
+      <button onclick="dismissEmergency()" style="width:100%;background:#fff;color:#0f172a;padding:12px;border-radius:14px;font-weight:800;box-shadow:none;">
+        Acknowledge & Close
+      </button>
+    </div>
+  </div>
+
   <nav id="bottomNav" class="dock-wrap hidden">
     <div class="dock">
       <button id="tab-home" class="active" onclick="showTab('home')">Home</button>
@@ -401,6 +428,8 @@
     let cachedTickets = [];
     let cachedUsers = [];
     let manualDept = false;
+    let unsubEmergency = null;
+    let seenEmergencyIds = new Set();
 
     const toBool = v => v === true || v === "true";
 
@@ -426,6 +455,40 @@
       return [];
     }
 
+    function showEmergencyPopup(code, loc, byName) {
+      const modal = document.getElementById("emergencyModal");
+      const box = document.getElementById("emergencyBox");
+      box.className = "em-box " + (
+        code.includes("BLUE") ? "blue" :
+        code.includes("PINK") ? "pink" :
+        code.includes("YELLOW") ? "yellow" : "red"
+      );
+      document.getElementById("emTitle").textContent = code;
+      document.getElementById("emMeta").textContent = `Location: ${loc || "Hospital"} • Raised by: ${byName || "Staff"}`;
+      modal.classList.remove("hidden");
+    }
+
+    window.dismissEmergency = () => {
+      document.getElementById("emergencyModal").classList.add("hidden");
+    };
+
+    function startEmergencyWatcher() {
+      if (unsubEmergency) unsubEmergency();
+      const startedAt = firebase.firestore.Timestamp.now();
+      unsubEmergency = db.collection("hospital_tickets")
+        .where("priority", "==", "emergency")
+        .where("createdAt", ">=", startedAt)
+        .onSnapshot(snap => {
+          snap.docChanges().forEach(chg => {
+            if (chg.type !== "added" || seenEmergencyIds.has(chg.doc.id)) return;
+            seenEmergencyIds.add(chg.doc.id);
+            const x = chg.doc.data();
+            const code = (x.title || "EMERGENCY").replace(" Emergency Broadcast", "");
+            showEmergencyPopup(code, x.location, x.createdByName);
+          });
+        });
+    }
+
     window.login = async () => {
       const email = document.getElementById("email").value.trim();
       const pass = document.getElementById("password").value;
@@ -437,7 +500,10 @@
       }
     };
 
-    window.logout = () => auth.signOut();
+    window.logout = () => {
+      if (unsubEmergency) { unsubEmergency(); unsubEmergency = null; }
+      return auth.signOut();
+    };
 
     window.showTab = tab => {
       for (const id of ["homeView", "alertsView", "profileView", "adminView"]) {
@@ -496,6 +562,7 @@
         return alert("Emergency alert disabled.");
       }
       const loc = document.getElementById("ticketLocation").value || currentProfile?.location || "Hospital";
+      const byName = currentProfile?.name || currentUser.email;
       await db.collection("hospital_tickets").add({
         title: `${code} Emergency Broadcast`,
         department: "EMERGENCY",
@@ -503,10 +570,10 @@
         priority: "emergency",
         status: "open",
         createdBy: currentUser.uid,
-        createdByName: currentProfile?.name || currentUser.email,
+        createdByName: byName,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
-      alert(`${code} logged for ${loc}.`);
+      showEmergencyPopup(code, loc, byName);
       loadTickets();
     };
 
@@ -694,6 +761,7 @@
     auth.onAuthStateChanged(async user => {
       currentUser = user;
       if (!user) {
+        if (unsubEmergency) { unsubEmergency(); unsubEmergency = null; }
         document.getElementById("loginView").classList.remove("hidden");
         for (const id of ["homeView", "alertsView", "profileView", "adminView", "bottomNav", "logoutBtn"]) {
           document.getElementById(id).classList.add("hidden");
@@ -723,6 +791,7 @@
       document.getElementById("userMeta").textContent =
         `${currentProfile.name || user.email} • ${currentProfile.location || "No Location"} (${currentProfile.role || "staff"})`;
       renderProfile();
+      startEmergencyWatcher();
       showTab("home");
     });
   </script>
