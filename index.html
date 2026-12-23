@@ -228,7 +228,7 @@
       <p id="loginMsg" style="color:var(--red);font-size:12.5px;margin:10px 0 0;"></p>
       <div class="login-foot">
         <span>Firebase Auth</span>
-        <span>Live Queue Alerts</span>
+        <span>Webhook Ready</span>
       </div>
     </section>
 
@@ -239,7 +239,7 @@
             <div class="eyebrow">Priority Dispatch</div>
             <h3 class="title">Emergency Broadcasts</h3>
           </div>
-          <span class="muted">Any Staff • Siren + Popup</span>
+          <span class="muted">Any Staff • Siren + Webhook</span>
         </div>
         <div class="em-bar">
           <button class="em-tile c-red" onclick="sendEmergency('CODE RED')">CODE RED<small>Fire / Smoke</small></button>
@@ -430,6 +430,12 @@
       measurementId: "G-H2QZQ2WC8E"
     };
 
+    // Paste your Google Apps Script / Worker webhook URL here
+    const WEBHOOK_CONFIG = {
+      url: "",
+      secret: ""
+    };
+
     firebase.initializeApp(firebaseConfig);
     const auth = firebase.auth();
     const db = firebase.firestore();
@@ -472,6 +478,19 @@
       if ("Notification" in window && Notification.permission === "granted") {
         try { new Notification(title, { body, tag: "ssmc-alert" }); } catch (_) {}
       }
+    }
+
+    const sentWebhookIds = new Set();
+    function postWebhookAlert(payload) {
+      if (!WEBHOOK_CONFIG.url || !payload?.alertId || sentWebhookIds.has(payload.alertId)) return;
+      sentWebhookIds.add(payload.alertId);
+      fetch(WEBHOOK_CONFIG.url, {
+        method: "POST",
+        mode: "no-cors",
+        keepalive: true,
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ ...payload, secret: WEBHOOK_CONFIG.secret || undefined })
+      }).catch(err => console.warn("Webhook post failed:", err));
     }
 
     let alarmTimer = null, audioCtx = null;
@@ -628,12 +647,20 @@
     window.submitTicket = async () => {
       const title = document.getElementById("ticketText").value.trim();
       if (!title || !currentUser) return;
-      await db.collection("hospital_tickets").add({
-        title, department: document.getElementById("ticketDept").value,
-        location: document.getElementById("ticketLocation").value, status: "open",
-        createdBy: currentUser.uid, createdByName: currentProfile?.name || currentUser.email,
+      const department = document.getElementById("ticketDept").value;
+      const location = document.getElementById("ticketLocation").value;
+      const byName = currentProfile?.name || currentUser.email;
+      const ref = await db.collection("hospital_tickets").add({
+        title, department, location, status: "open",
+        createdBy: currentUser.uid, createdByName: byName,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
+      if (department === "IT/EDP" || department === "Biomedical") {
+        postWebhookAlert({
+          alertId: ref.id, kind: "ticket", priority: "normal",
+          title, department, location, createdByName: byName
+        });
+      }
       document.getElementById("ticketText").value = ""; manualDept = false; loadTickets();
     };
 
@@ -641,10 +668,15 @@
       if (!currentUser) return;
       const loc = document.getElementById("ticketLocation").value || currentProfile?.location || "Hospital";
       const byName = currentProfile?.name || currentUser.email;
-      await db.collection("hospital_tickets").add({
-        title: `${code} Emergency Broadcast`, department: "EMERGENCY", location: loc,
+      const title = `${code} Emergency Broadcast`;
+      const ref = await db.collection("hospital_tickets").add({
+        title, department: "EMERGENCY", location: loc,
         priority: "emergency", status: "open", createdBy: currentUser.uid, createdByName: byName,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      postWebhookAlert({
+        alertId: ref.id, kind: "emergency", priority: "emergency",
+        code, title, department: "EMERGENCY", location: loc, createdByName: byName
       });
       showEmergencyPopup(code, loc, byName); loadTickets();
     };
