@@ -216,9 +216,10 @@
       <div class="eyebrow">SSMC Command Access</div>
       <h3 class="title" style="font-size:18px;">Staff & Admin Sign In</h3>
       <div class="portal-pills">
-        <span class="portal-pill">EDP / IT</span>
+        <span class="portal-pill">IT/EDP</span>
         <span class="portal-pill">Biomedical</span>
-        <span class="portal-pill">All-Staff Emergency</span>
+        <span class="portal-pill">Electrical</span>
+        <span class="portal-pill">Maintenance</span>
       </div>
       <div class="row" style="flex-direction:column;align-items:stretch;">
         <input id="email" type="email" placeholder="Official Email" autocomplete="username" />
@@ -271,13 +272,13 @@
         <div class="voice-row" onclick="startVoice()">
           <button id="micBtn" class="mic-btn" type="button">🎤</button>
           <div style="flex:1;">
-            <div style="font-size:13px;font-weight:700;">Voice Dictation</div>
-            <div id="voiceStatus" class="muted">Tap to capture issue & auto-suggest department</div>
+            <div style="font-size:13px;font-weight:700;">Voice Dictation (Tamil / English)</div>
+            <div id="voiceStatus" class="muted">Speak technical item only — auto-submits to IT/Biomed/Elec/Maint</div>
           </div>
           <span class="badge">Suggested: <span id="detectedDept">IT/EDP</span></span>
         </div>
         <div class="row" style="flex-direction:column;align-items:stretch;">
-          <input id="ticketText" placeholder="Issue summary (ECG fault, LAN down, DB panel, AC leak)..." />
+          <input id="ticketText" placeholder="Issue summary (System, Mouse, Keyboard, Software, ECG, DB, AC)..." />
           <div class="row">
             <select id="ticketDept" onchange="manualDept = true" style="flex:1;">
               <option value="IT/EDP">IT/EDP</option>
@@ -430,11 +431,7 @@
       measurementId: "G-H2QZQ2WC8E"
     };
 
-    // Paste your Google Apps Script / Worker webhook URL here
-    const WEBHOOK_CONFIG = {
-      url: "",
-      secret: ""
-    };
+    const WEBHOOK_CONFIG = { url: "", secret: "" };
 
     firebase.initializeApp(firebaseConfig);
     const auth = firebase.auth();
@@ -450,7 +447,32 @@
       "Paediatric OPD", "IT/EDP", "Maintenance", "Electrical", "Radiology", "ENT OPD"
     ];
     const TECH_DEPTS = ["IT/EDP", "Biomedical", "Electrical", "Maintenance"];
+    const ALERT_DEPTS = ["IT/EDP", "Biomedical", "Electrical", "Maintenance"];
     const PERM_KEYS = ["viewTickets", "resolveTickets", "sendAlerts", "voiceTicket", "biomedAccess", "manageUsers"];
+
+    const TECH_KEYWORDS = [
+      { term: "System", dept: "IT/EDP", re: /\b(system|computer|pc|desktop|laptop|cpu|கணினி|சிஸ்டம்)\b/i },
+      { term: "Mouse", dept: "IT/EDP", re: /\b(mouse|மவுஸ்|மௌஸ்)\b/i },
+      { term: "Keyboard", dept: "IT/EDP", re: /\b(keyboard|கீபோர்டு)\b/i },
+      { term: "Monitor", dept: "IT/EDP", re: /\b(monitor|display|screen|மானிட்டர்)\b/i },
+      { term: "Software", dept: "IT/EDP", re: /\b(software|app|portal|login|emr|hr|deeproots|சாப்ட்வேர்)\b/i },
+      { term: "Printer / Toner", dept: "IT/EDP", re: /\b(printer|toner|cartridge|print|பிரிண்டர்|டோனர்)\b/i },
+      { term: "LAN / Network", dept: "IT/EDP", re: /\b(lan|network|internet|wifi|wan|ethernet|cable|rj45|வைபை|நெட்வொர்க்)\b/i },
+      { term: "CCTV", dept: "IT/EDP", re: /\b(cctv|camera|dvr|nvr|கேமரா)\b/i },
+      { term: "UPS", dept: "IT/EDP", re: /\b(ups|inverter|battery backup)\b/i },
+
+      { term: "ECG Machine", dept: "Biomedical", re: /\b(ecg|இசிஜி)\b/i },
+      { term: "Ventilator", dept: "Biomedical", re: /\b(ventilator|vent|வென்டிலேட்டர்)\b/i },
+      { term: "Patient Monitor", dept: "Biomedical", re: /\b(spo2|pulse|bedside monitor|biomed|பயோமெடிக்கல்)\b/i },
+      { term: "Lab Analyzer", dept: "Biomedical", re: /\b(analyzer|xq-?320|xn-?330|mispa|fab ?120|lab machine)\b/i },
+      { term: "X-Ray / Scan", dept: "Biomedical", re: /\b(xray|x-ray|scan|ct|mri|ultrasound|cathlab|radiology|ஸ்கேன்|எக்ஸ்ரே)\b/i },
+
+      { term: "Power / DB", dept: "Electrical", re: /\b(power|voltage|meter|mcb|db|fuse|switch|electrical|கரண்ட்|மெயின்|வோல்டேஜ்|சுவிட்ச்)\b/i },
+
+      { term: "AC", dept: "Maintenance", re: /\b(ac|air ?condition|ஏசி)\b/i },
+      { term: "Plumbing", dept: "Maintenance", re: /\b(plumbing|leak|pipe|tap|drain|வாட்டர்|பைப்)\b/i },
+      { term: "Furniture / Door", dept: "Maintenance", re: /\b(door|lock|bed|chair|table|hinge|carpentry|கதவு|பெட்)\b/i }
+    ];
 
     const locHtml = LOCATIONS.map(l => `<option value="${l}">${l}</option>`).join("");
     document.getElementById("ticketLocation").innerHTML = locHtml;
@@ -473,7 +495,6 @@
       const res = await Notification.requestPermission();
       alert("Notification permission: " + res);
     };
-
     function notifySystem(title, body) {
       if ("Notification" in window && Notification.permission === "granted") {
         try { new Notification(title, { body, tag: "ssmc-alert" }); } catch (_) {}
@@ -485,9 +506,7 @@
       if (!WEBHOOK_CONFIG.url || !payload?.alertId || sentWebhookIds.has(payload.alertId)) return;
       sentWebhookIds.add(payload.alertId);
       fetch(WEBHOOK_CONFIG.url, {
-        method: "POST",
-        mode: "no-cors",
-        keepalive: true,
+        method: "POST", mode: "no-cors", keepalive: true,
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify({ ...payload, secret: WEBHOOK_CONFIG.secret || undefined })
       }).catch(err => console.warn("Webhook post failed:", err));
@@ -522,11 +541,28 @@
 
     function detectDept(text) {
       const t = (text || "").toLowerCase();
-      if (/ecg|monitor|ventilator|biomed|cathlab|radiology|scan/.test(t)) return "Biomedical";
-      if (/lan|printer|ups|backup|pc|wifi|cctv|emr|it|edp/.test(t)) return "IT/EDP";
-      if (/ac|power|meter|switch|db|voltage|electrical/.test(t)) return "Electrical";
+      if (/system|computer|pc|desktop|laptop|cpu|mouse|keyboard|monitor|software|app|portal|login|emr|hr|deeproots|lan|network|internet|wifi|wan|printer|toner|ups|cctv|it|edp|கணினி|சிஸ்டம்|மவுஸ்|கீபோர்டு|சாப்ட்வேர்|பிரிண்டர்/.test(t)) return "IT/EDP";
+      if (/ecg|ventilator|vent|spo2|analyzer|xq-?320|xn-?330|mispa|xray|x-ray|scan|cathlab|radiology|biomed|இசிஜி|ஸ்கேன்/.test(t)) return "Biomedical";
+      if (/power|voltage|meter|mcb|db|fuse|switch|electrical|கரண்ட்|மெயின்|வோல்டேஜ்|சுவிட்ச்/.test(t)) return "Electrical";
       return "Maintenance";
     }
+
+    function extractTechnicalTicket(text) {
+      const raw = (text || "").trim();
+      const hits = TECH_KEYWORDS.filter(k => k.re.test(raw));
+      if (hits.length) {
+        return { title: [...new Set(hits.map(h => h.term))].join(", "), dept: hits[0].dept };
+      }
+      const cleaned = raw
+        .replace(/\b(anna|bro|sir|please|konjam|panni|kudu|kudunga|illa|work|aagala|issue|problem|ticket|podunga|podu)\b/gi, "")
+        .replace(/(இல்ல|வேலை|செய்யல|சரியா|இருக்கு|கொஞ்சம்|போடுங்க|பிரச்சனை)/g, "")
+        .trim();
+      return {
+        title: (cleaned.split(/\s+/).filter(Boolean).slice(0, 2).join(" ") || "System").slice(0, 32),
+        dept: detectDept(raw)
+      };
+    }
+
     document.getElementById("ticketText").addEventListener("input", e => {
       const s = detectDept(e.target.value);
       document.getElementById("detectedDept").textContent = s;
@@ -569,21 +605,18 @@
               showEmergencyPopup((x.title || "EMERGENCY").replace(" Emergency Broadcast", ""), x.location, x.createdByName);
             });
           },
-          err => {
-            console.error("Emergency listener failed:", err);
-            alert("Alert listener error: " + err.message);
-          }
+          err => { console.error("Emergency listener failed:", err); alert("Alert listener error: " + err.message); }
         );
     }
 
     function startQueueWatcher() {
       if (unsubQueue) unsubQueue();
-      const allowed = getAllowedDepts(currentProfile).filter(d => d === "IT/EDP" || d === "Biomedical");
+      const allowed = getAllowedDepts(currentProfile).filter(d => ALERT_DEPTS.includes(d));
       if (!allowed.length) return;
       const loginEpoch = Date.now() - 5000;
       unsubQueue = db.collection("hospital_tickets")
         .where("department", "in", allowed)
-        .limit(20)
+        .limit(25)
         .onSnapshot(
           snap => {
             snap.docChanges().forEach(chg => {
@@ -627,19 +660,28 @@
     };
 
     window.startVoice = () => {
-      if (currentProfile?.permissions && toBool(currentProfile.permissions.voiceTicket) === false) return alert("Voice ticket disabled.");
+      if (currentProfile?.permissions && toBool(currentProfile.permissions.voiceTicket) === false) {
+        return alert("Voice ticket disabled.");
+      }
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) return alert("Speech recognition not supported.");
       const rec = new SR(), btn = document.getElementById("micBtn"), st = document.getElementById("voiceStatus");
-      rec.lang = "en-IN";
-      rec.onstart = () => { btn.classList.add("live"); st.textContent = "Listening..."; };
-      rec.onend = () => { btn.classList.remove("live"); st.textContent = "Tap to capture issue & auto-suggest department"; };
-      rec.onresult = ev => {
-        const txt = ev.results[0][0].transcript;
-        document.getElementById("ticketText").value = txt;
-        const s = detectDept(txt);
-        document.getElementById("detectedDept").textContent = s;
-        if (!manualDept) document.getElementById("ticketDept").value = s;
+      let heardText = "", submitted = false;
+      rec.lang = "ta-IN"; rec.continuous = false; rec.interimResults = false; rec.maxAlternatives = 1;
+      rec.onstart = () => { btn.classList.add("live"); st.textContent = "Listening (Tamil / English)..."; };
+      rec.onresult = ev => { heardText = ev.results?.[0]?.[0]?.transcript || ""; };
+      rec.onerror = e => { btn.classList.remove("live"); st.textContent = "Voice error: " + (e.error || "try again"); };
+      rec.onend = async () => {
+        btn.classList.remove("live");
+        st.textContent = "Speak technical item only — auto-submits to IT/Biomed/Elec/Maint";
+        if (!heardText || submitted) return;
+        submitted = true;
+        const { title, dept } = extractTechnicalTicket(heardText);
+        manualDept = false;
+        document.getElementById("ticketText").value = title;
+        document.getElementById("ticketDept").value = dept;
+        document.getElementById("detectedDept").textContent = dept;
+        await submitTicket();
       };
       rec.start();
     };
@@ -655,7 +697,7 @@
         createdBy: currentUser.uid, createdByName: byName,
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
-      if (department === "IT/EDP" || department === "Biomedical") {
+      if (ALERT_DEPTS.includes(department)) {
         postWebhookAlert({
           alertId: ref.id, kind: "ticket", priority: "normal",
           title, department, location, createdByName: byName
@@ -848,10 +890,7 @@
       if ("Notification" in window && Notification.permission === "default") {
         Notification.requestPermission().catch(() => {});
       }
-      renderProfile();
-      startEmergencyWatcher();
-      startQueueWatcher();
-      showTab("home");
+      renderProfile(); startEmergencyWatcher(); startQueueWatcher(); showTab("home");
     });
   </script>
 </body>
